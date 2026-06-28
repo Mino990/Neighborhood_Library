@@ -11,18 +11,19 @@ export default function Home() {
   const [error, setError] = useState("");
 
   async function refresh() {
-    try {
-      const [b, m, l] = await Promise.all([
-        api("/books"), api("/members"), api("/loans?active=true"),
-      ]);
-      setBooks(b); setMembers(m); setLoans(l); setError("");
-    } catch (e) { setError(e.message); }
+    const [b, m, l] = await Promise.all([
+      api("/books"), api("/members"), api("/loans?active=true"),
+    ]);
+    setBooks(b); setMembers(m); setLoans(l);
   }
 
   // Fetch on load, then poll so changes made directly in the DB show up too.
+  // Polling is silent: it updates data but must NOT clear an error the user is
+  // currently reading (e.g. "cannot delete a borrowed book").
   useEffect(() => {
-    refresh();
-    const id = setInterval(refresh, 5000);
+    const tick = () => refresh().catch(() => {});
+    tick();
+    const id = setInterval(tick, 5000);
     return () => clearInterval(id);
   }, []);
 
@@ -65,7 +66,7 @@ function CardHead({ title, act, refresh }) {
 }
 
 function BooksTab({ books, members, act, refresh }) {
-  const [form, setForm] = useState({ title: "", author: "", total_copies: 1 });
+  const [form, setForm] = useState({ title: "", author: "", isbn: "", total_copies: 1 });
   const [borrow, setBorrow] = useState({ member_id: "", book_id: "" });
   const [edit, setEdit] = useState(null);  // {id, title, author, isbn} while editing
   return (
@@ -77,12 +78,14 @@ function BooksTab({ books, members, act, refresh }) {
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
           <div className="field"><label>Author</label>
             <input value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} /></div>
+          <div className="field"><label>ISBN <span className="muted">(optional)</span></label>
+            <input value={form.isbn} onChange={(e) => setForm({ ...form, isbn: e.target.value })} /></div>
           <div className="field" style={{ maxWidth: 110 }}><label>Copies</label>
             <input type="number" min="1" value={form.total_copies}
               onChange={(e) => setForm({ ...form, total_copies: Number(e.target.value) })} /></div>
           <button className="primary" onClick={() => act(async () => {
-            await api("/books", { method: "POST", body: JSON.stringify(form) });
-            setForm({ title: "", author: "", total_copies: 1 });
+            await api("/books", { method: "POST", body: JSON.stringify({ ...form, isbn: form.isbn || null }) });
+            setForm({ title: "", author: "", isbn: "", total_copies: 1 });
           })}>Add</button>
         </div>
       </div>
@@ -209,8 +212,16 @@ function LoansTab({ loans, act, refresh }) {
             <tr key={l.id}><td>{l.book_title}</td><td>{l.member_name}</td>
               <td>{new Date(l.due_date).toLocaleDateString()}{" "}
                 {l.is_overdue && <span className="badge overdue">Overdue</span>}</td>
-              <td><button className="ghost" onClick={() => act(() =>
-                api(`/loans/${l.id}/return`, { method: "POST" }))}>Return</button></td></tr>
+              <td className="right nowrap">
+                <button className="ghost" onClick={() => {
+                  const v = prompt("Extend due date by how many days?", "7");
+                  if (v === null) return;
+                  const days = Number(v);
+                  if (!Number.isInteger(days) || days < 1) { alert("Enter a positive whole number of days."); return; }
+                  act(() => api(`/loans/${l.id}/extend`, { method: "POST", body: JSON.stringify({ extra_days: days }) }));
+                }}>Extend</button>{" "}
+                <button className="ghost" onClick={() => act(() =>
+                  api(`/loans/${l.id}/return`, { method: "POST" }))}>Return</button></td></tr>
           ))}</tbody></table>
       )}
     </div>

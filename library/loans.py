@@ -76,6 +76,36 @@ def return_book(loan_id):
         return jsonify(updated)
 
 
+@bp.post("/loans/<int:loan_id>/extend")
+def extend_loan(loan_id):
+    """Push out the due date of an active loan. Body: {extra_days?} (default 7).
+
+    Extends from the current due date, so repeated extensions accumulate.
+    A returned loan cannot be extended.
+    """
+    data = request.get_json(silent=True) or {}
+    extra_days = positive_int(data.get("extra_days"), "extra_days", default=7)
+
+    with get_cursor(commit=True) as cur:
+        cur.execute("SELECT returned_at FROM loans WHERE id = %s FOR UPDATE", (loan_id,))
+        loan = cur.fetchone()
+        if not loan:
+            raise APIError("Loan not found", 404)
+        if loan["returned_at"] is not None:
+            raise APIError("Cannot extend a loan that has already been returned.", 409)
+
+        cur.execute(
+            """
+            UPDATE loans
+               SET due_date = due_date + make_interval(days => %s)
+             WHERE id = %s
+             RETURNING *
+            """,
+            (extra_days, loan_id),
+        )
+        return jsonify(cur.fetchone())
+
+
 @bp.get("/loans")
 def list_loans():
     """List loans with book/member details.

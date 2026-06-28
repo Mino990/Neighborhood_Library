@@ -178,6 +178,7 @@ an appropriate HTTP status (`400` validation, `404` not found, `409` conflict).
 |--------|------|-------------|
 | `POST` | `/loans` | Borrow a book. Body: `{book_id, member_id, loan_days?}` (default 14 days) |
 | `POST` | `/loans/{id}/return` | Return a borrowed book |
+| `POST` | `/loans/{id}/extend` | Extend an active loan's due date. Body: `{extra_days?}` (default 7) |
 | `GET`  | `/loans?member_id=&active=true&overdue=true` | List loans with filters |
 
 ### Example requests

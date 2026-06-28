@@ -33,6 +33,7 @@ button:hover { opacity: 0.92; }
 td.right, th.right { text-align: right; }
 td.nowrap { white-space: nowrap; }
 td input { width: 100%; padding: 6px 8px; font-size: 0.85rem; }
+.muted { color: var(--muted); font-weight: 400; }
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
